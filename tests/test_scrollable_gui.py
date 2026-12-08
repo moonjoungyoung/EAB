@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 from src.log_split_view import LogSplitView
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from src.gui import SecretShopGUI
 
@@ -34,9 +34,9 @@ class SmallWindowTest(unittest.TestCase):
         session = self.session
         self.assertEqual(
             [session.mode_notebook.tab(tab, 'text') for tab in session.mode_notebook.tabs()],
-            ['비밀상점', '펭귄', '자동 탐사', '이벤트', '일일 숙제'],
+            ['비밀상점', '펭귄', '자동 탐사', '이벤트', '일일 숙제', '에피소드 밀기'],
         )
-        for tab in (session.shop_tab, session.penguin_tab, session.chaos_tab, session.event_tab, session.daily_tab):
+        for tab in (session.shop_tab, session.penguin_tab, session.chaos_tab, session.event_tab, session.daily_tab, session.episode_tab):
             with self.subTest(tab=tab):
                 session.mode_notebook.select(tab)
                 self.root.update()
@@ -48,6 +48,12 @@ class SmallWindowTest(unittest.TestCase):
                 elif tab == session.daily_tab:
                     self.assertTrue(session.arena_start_btn.winfo_viewable())
                     self.assertIn('메인 로비', session.arena_notice_label.cget('text'))
+                elif tab == session.episode_tab:
+                    self.assertTrue(session.episode_start_btn.winfo_viewable())
+                    self.assertTrue(session.episode_poll_entry.winfo_viewable())
+                    self.assertTrue(session.episode_max_runs_entry.winfo_viewable())
+                    self.assertEqual(session.episode_poll_seconds_var.get(), '2')
+                    self.assertEqual(session.episode_max_runs_var.get(), '100')
                 else:
                     self.assertGreater(area.content.winfo_height(), area.canvas.winfo_height())
                 area.canvas.yview_moveto(1)
@@ -58,6 +64,36 @@ class SmallWindowTest(unittest.TestCase):
                 self.assertGreaterEqual(session.log_frame.winfo_rooty(), area.winfo_rooty() + area.winfo_height())
                 area.canvas.xview_moveto(1)
                 self.assertAlmostEqual(area.canvas.xview()[1], 1, places=2)
+
+    def test_episode_controls_exclude_other_modes_until_worker_finishes(self):
+        session = self.session
+        session.adb_controller = Mock()
+        session.bot = SimpleNamespace(is_paused=False, stop=Mock())
+        session.is_running = True
+        session.was_stopped_by_user = False
+        session.current_mode = 'episode'
+        session._set_running_ui(True)
+        for button in (session.start_btn, session.penguin_start_btn,
+                       session.chaos_start_btn, session.arena_start_btn,
+                       session.episode_start_btn, session.disconnect_btn):
+            self.assertEqual(str(button.cget('state')), tk.DISABLED)
+        self.assertEqual(str(session.episode_poll_entry.cget('state')), tk.DISABLED)
+        self.assertEqual(str(session.episode_max_runs_entry.cget('state')), tk.DISABLED)
+        self.assertEqual(str(session.episode_stop_btn.cget('state')), tk.NORMAL)
+        session._stop_bot()
+        self.assertTrue(session.is_running)
+        self.assertEqual(str(session.arena_start_btn.cget('state')), tk.DISABLED)
+        with patch.object(session, '_play_stopped_sound'):
+            session._finish_episode_run({'status': 'stopped', 'completed_runs': 3})
+        self.assertFalse(session.is_running)
+        self.assertIsNone(session.current_mode)
+        self.assertEqual(str(session.episode_start_btn.cget('state')), tk.NORMAL)
+        self.assertEqual(str(session.arena_start_btn.cget('state')), tk.NORMAL)
+        self.assertEqual(str(session.episode_poll_entry.cget('state')), tk.NORMAL)
+        self.assertEqual(str(session.episode_max_runs_entry.cget('state')), tk.NORMAL)
+        self.assertIn('완료 3회', session.episode_status_label.cget('text'))
+        # The session fixture closes the actual Tk widgets, not a game process.
+        session.adb_controller = None
 
     def test_wheel_routes_only_active_session_without_changing_combo(self):
         area = self.session.frame.options

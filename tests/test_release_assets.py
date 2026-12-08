@@ -8,6 +8,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ReleaseAssetsTests(unittest.TestCase):
+    def test_episode_registry_is_packaged_without_probe_captures(self):
+        images = set(used_images(ROOT))
+        self.assertIn('images/episode/layout.json', images)
+        templates = {path.relative_to(ROOT).as_posix()
+                     for path in (ROOT / 'images/episode').glob('*.png')}
+        self.assertTrue(templates)
+        self.assertTrue(templates.issubset(images))
+        self.assertFalse(any('episode_probe/' in name for name in images))
+
     def test_story_uses_visual_references_without_packaging_issue30_capture(self):
         images = set(used_images(ROOT))
         self.assertIn('images/chaos/node_progression/raw/story/Screenshot_2026.09.24_13.49.22.466.png', images)

@@ -1,0 +1,126 @@
+"""Episode screens use bounded icon matches on the normalized game frame."""
+import json
+from pathlib import Path
+import sys
+
+import cv2
+import numpy as np
+
+from .arena_observer import ArenaObserver
+from .episode_party import EpisodeParty
+from .image_matcher import read_image
+
+
+class EpisodeObserver(ArenaObserver):
+    ACTIONS = {
+        'screensaver': (950, 580), 'lobby': (1190, 174),
+        'prepare': (1120, 662), 'supporter': (400, 234),
+        'team_select': (1090, 662), 'team_unmet': (437, 499),
+        'team_ready': (1140, 660), 'skip': (1204, 38),
+        'skip_confirm': (745, 459), 'clear': (637, 570),
+        'result': (1130, 667), 'reward': (639, 511),
+    }
+
+    def __init__(self, resource_root=None):
+        base = Path(resource_root) if resource_root else Path(
+            getattr(sys, '_MEIPASS', Path(__file__).resolve().parents[1]))
+        self.arena = ArenaObserver(base)
+        self.party = EpisodeParty(base)
+        self.root = base / 'images/episode'
+        self.layout = json.loads((self.root / 'layout.json').read_text(encoding='utf-8'))
+        self.templates = {key: read_image(self.root / value['file'])
+                          for key, value in self.layout.items()}
+        if any(image is None for image in self.templates.values()):
+            raise RuntimeError('에피소드 인식 이미지가 누락되었습니다.')
+        self.element = None
+        self.story_visible = False
+        self.last_verified_slot = None
+
+    def has(self, frame, name, threshold=.88):
+        return super().has(frame, name, threshold, margin=9)
+
+    @staticmethod
+    def _battle_pause(frame):
+        # The two white pause bars remain opaque across changing battle backgrounds.
+        crop = frame[9:56, 1218:1264]
+        white = ((crop.min(axis=2) > 220) &
+                 (np.ptp(crop, axis=2) < 20)).astype(np.uint8)
+        count, _, stats, _ = cv2.connectedComponentsWithStats(white)
+        bars = sorted((int(x), int(y)) for x, y, w, h, size in stats[1:count]
+                      if 5 <= w <= 11 and 27 <= h <= 36 and size > 145)
+        return any(12 <= b[0] - a[0] <= 20 and abs(b[1] - a[1]) < 3
+                   for a, b in zip(bars, bars[1:]))
+
+    def _slot_matches(self, frame, element):
+        # Retain the verified badge between stages. Match again on the live
+        # team screen so manual edits or a party preset change are respected.
+        if self.last_verified_slot is not None:
+            previous, badge = self.last_verified_slot
+            if previous == element:
+                region = frame[247:324, 396:454]
+                difference = cv2.matchTemplate(region, badge, cv2.TM_SQDIFF)
+                if difference.min() / badge.size < 4:
+                    return True
+        if not self.party.bottom_matches(frame, element):
+            return False
+        self.last_verified_slot = element, frame[262:309, 406:442].copy()
+        return True
+
+    def _team(self, frame):
+        if self.element and self.party.filter_open(frame):
+            return self.party.roster(frame, self.element)
+        if self.has(frame, 'plus'):
+            if self.element is None:
+                return None
+            if self.has(frame, 'swap') or self.has(frame, 'remove'):
+                return self.party.roster(frame, self.element)
+            if self._slot_matches(frame, self.element):
+                return ('team_ready', self.element)
+            return None
+        if not self.has(frame, 'mission_star'):
+            return None
+        element = self.party.condition(frame)
+        if element is None:
+            return None
+        self.element = element
+        ready = element == 'any' or self._slot_matches(frame, element)
+        return ('team_ready' if ready else 'team_unmet', element)
+
+    def observe(self, frame):
+        if frame is None or frame.shape != (720, 1280, 3):
+            raise RuntimeError('에피소드 화면은 1280×720 캡처가 필요합니다.')
+        has = lambda marker: self.has(frame, marker)
+        if self.story_visible and has('confirm_blue') and has('cancel_brown'):
+            return ('skip_confirm', None)
+        if has('skip_arrow') and has('story_log'):
+            self.story_visible = True
+            return ('skip', None)
+        if has('clear_left') and has('clear_right'):
+            self.story_visible = False
+            return ('clear', None)
+        if has('reward_left') and has('reward_right'):
+            return ('reward', None)
+        if has('result_icon') and has('result_edge'):
+            return ('result', None)
+        if has('stage_list') and has('prepare'):
+            self.element = None
+            self.party.reset_stage()
+            self.story_visible = False
+            return ('prepare', None)
+        if has('support_roles'):
+            return ('team_select' if has('support_border') else 'supporter', None)
+        if has('party'):
+            return self._team(frame)
+        if self._battle_pause(frame):
+            self.story_visible = False
+            return ('battle', None)
+        if self.arena.has(frame, 'sanctuary') and self.arena.has(frame, 'grid') and self.arena.has(frame, 'pass'):
+            return ('lobby', None)
+        if self.arena.has(frame, 'screensaver_left') and self.arena.has(frame, 'screensaver_right'):
+            return ('screensaver', None)
+        return None
+
+    def action(self, state, detail):
+        if state.startswith('roster'):
+            return detail[1:]
+        return self.ACTIONS[state]

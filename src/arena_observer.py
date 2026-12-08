@@ -31,11 +31,11 @@ class ArenaObserver:
         if any(image is None for image in self.templates.values()):
             raise RuntimeError('아레나 인식 이미지가 누락되었습니다.')
 
-    def has(self, frame, name, threshold=.88):
+    def has(self, frame, name, threshold=.88, margin=3):
         """Small bounded searches keep memory independent of full screen size."""
         x, y, w, h = self.layout[name]['rect']
-        left, top = max(0, x-3), max(0, y-3)
-        roi = frame[top:min(720,y+h+3), left:min(1280,x+w+3)]
+        left, top = max(0, x-margin), max(0, y-margin)
+        roi = frame[top:min(720,y+h+margin), left:min(1280,x+w+margin)]
         template = self.templates[name]
         scores = cv2.matchTemplate(roi, template, cv2.TM_CCOEFF_NORMED)
         _, score, _, (dx, dy) = cv2.minMaxLoc(scores)

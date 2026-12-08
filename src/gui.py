@@ -53,6 +53,7 @@ if __package__ in (None, ""):
     from src.json_macro_engine import JsonMacroEngine
     from src.penguin_bot import PenguinBot
     from src.arena_bot import ArenaBot
+    from src.episode_bot import EpisodeBot
     from src.release_checker import get_available_update
     from src.update_dialog import UpdateConfirmationDialog
     from src.remote_script import RemoteScriptUpdater
@@ -76,6 +77,7 @@ else:
     from .json_macro_engine import JsonMacroEngine
     from .penguin_bot import PenguinBot
     from .arena_bot import ArenaBot
+    from .episode_bot import EpisodeBot
     from .release_checker import get_available_update
     from .update_dialog import UpdateConfirmationDialog
     from .remote_script import RemoteScriptUpdater
@@ -390,11 +392,13 @@ class SessionView:
         self.chaos_tab = ttk.Frame(self.mode_notebook)
         self.event_tab = ttk.Frame(self.mode_notebook)
         self.daily_tab = ttk.Frame(self.mode_notebook)
+        self.episode_tab = ttk.Frame(self.mode_notebook)
         self.mode_notebook.add(self.shop_tab, text="비밀상점")
         self.mode_notebook.add(self.penguin_tab, text="펭귄")
         self.mode_notebook.add(self.chaos_tab, text="자동 탐사")
         self.mode_notebook.add(self.event_tab, text="이벤트")
         self.mode_notebook.add(self.daily_tab, text=i18n.tr("일일 숙제"))
+        self.mode_notebook.add(self.episode_tab, text=i18n.tr("에피소드 밀기"))
 
         self.settings_frame = ttk.LabelFrame(self.shop_tab, text="매크로 설정", padding=10)
         self.settings_frame.pack(fill=tk.X, padx=10, pady=5)
@@ -575,6 +579,7 @@ class SessionView:
         self._create_event_widgets()
         self._create_chaos_widgets()
         self._create_daily_widgets()
+        self._create_episode_widgets()
 
         self._tab_tooltip_window = None
         self._tab_tooltip_label = None
@@ -583,7 +588,7 @@ class SessionView:
         self.mode_notebook.bind('<Leave>', self._on_mode_notebook_leave, add='+')
         self.mode_notebook.bind('<ButtonPress-1>', self._on_mode_notebook_leave, add='+')
         self.mode_notebook.bind('<Destroy>', self._on_mode_notebook_leave, add='+')
-        for tab in (self.shop_tab, self.penguin_tab, self.chaos_tab, self.event_tab, self.daily_tab):
+        for tab in (self.shop_tab, self.penguin_tab, self.chaos_tab, self.event_tab, self.daily_tab, self.episode_tab):
             tab.bind('<Configure>', self._resize_mode_tab, add='+')
         self._apply_language_feature_support()
         self.mode_notebook.after_idle(self._resize_mode_tab)
@@ -755,6 +760,8 @@ class SessionView:
             self.chaos_resume_btn,
             self.arena_start_btn,
             self.arena_resume_btn,
+            self.episode_start_btn,
+            self.episode_resume_btn,
         ]
         for button in accent_buttons:
             button.configure(style="Accent.TButton")
@@ -873,6 +880,10 @@ class SessionView:
 
         self.debug_checkbox.config(text=i18n.tr("디버그 모드 (상세 로그)"))
         self.mumu_checkbox.config(text=i18n.tr(self.input_profile_label_text))
+        for widget, text in getattr(self, "episode_i18n_widgets", ()):
+            widget.config(text=i18n.tr(text))
+        if hasattr(self, "episode_status_label"):
+            self._update_episode_stats(self._last_episode_stats)
         for widget, text in getattr(self, "arena_i18n_widgets", ()):
             widget.config(text=i18n.tr(text))
         if hasattr(self, "arena_status_label"):
@@ -884,6 +895,7 @@ class SessionView:
             self.mode_notebook.tab(self.chaos_tab, text=i18n.tr("자동 탐사"))
             self.mode_notebook.tab(self.event_tab, text=i18n.tr("이벤트"))
             self.mode_notebook.tab(self.daily_tab, text=i18n.tr("일일 숙제"))
+            self.mode_notebook.tab(self.episode_tab, text=i18n.tr("에피소드 밀기"))
         except Exception:
             pass
 
@@ -1293,6 +1305,50 @@ class SessionView:
         self.arena_status_label = ttk.Label(self.arena_settings_frame, text=i18n.tr("준비"), wraplength=620)
         self.arena_status_label.pack(anchor=tk.W, pady=(12, 0))
 
+
+    def _create_episode_widgets(self):
+        self.episode_i18n_widgets = []
+        panel = ttk.LabelFrame(self.episode_tab, text=i18n.tr("에피소드 밀기"), padding=12)
+        panel.pack(fill=tk.X, padx=10, pady=5)
+        self.episode_i18n_widgets.append((panel, "에피소드 밀기"))
+        notice = "진행할 에피소드 화면에서 시작하세요. 완료한 전투 횟수를 표시합니다."
+        self.episode_notice_label = ttk.Label(panel, text=i18n.tr(notice), wraplength=620)
+        self.episode_notice_label.pack(anchor=tk.W, pady=(0, 10))
+        self.episode_i18n_widgets.append((self.episode_notice_label, notice))
+        settings = ttk.Frame(panel)
+        settings.pack(fill=tk.X, pady=(0, 10))
+        label = ttk.Label(settings, text=i18n.tr("전투 확인 간격 (초):"))
+        label.pack(side=tk.LEFT, padx=(0, 8))
+        self.episode_i18n_widgets.append((label, "전투 확인 간격 (초):"))
+        self.episode_poll_seconds_var = tk.StringVar(value="2")
+        self.episode_poll_entry = ttk.Spinbox(
+            settings, from_=1, to=30, increment=1, width=6,
+            textvariable=self.episode_poll_seconds_var)
+        self.episode_poll_entry.pack(side=tk.LEFT)
+        count_label = ttk.Label(settings, text=i18n.tr("진행 횟수:"))
+        count_label.pack(side=tk.LEFT, padx=(20, 8))
+        self.episode_i18n_widgets.append((count_label, "진행 횟수:"))
+        self.episode_max_runs_var = tk.StringVar(value="100")
+        self.episode_max_runs_entry = ttk.Spinbox(
+            settings, from_=1, to=1000, increment=1, width=6,
+            textvariable=self.episode_max_runs_var)
+        self.episode_max_runs_entry.pack(side=tk.LEFT)
+        controls = ttk.Frame(panel)
+        controls.pack(fill=tk.X)
+        for name, title, command in (
+            ("start", "에피소드 시작", self._start_episode_bot),
+            ("pause", "⏸ 일시정지", self._pause_bot),
+            ("resume", "▶ 재개", self._resume_bot),
+            ("stop", "■ 중지", self._stop_bot),
+        ):
+            button = ttk.Button(controls, text=i18n.tr(title), command=command, state=tk.DISABLED)
+            button.pack(side=tk.LEFT, padx=(0, 8))
+            setattr(self, f"episode_{name}_btn", button)
+            self.episode_i18n_widgets.append((button, title))
+        self._episode_status_raw = "준비"
+        self._last_episode_stats = {"completed_runs": 0}
+        self.episode_status_label = ttk.Label(panel, text=i18n.tr("준비"), wraplength=620)
+        self.episode_status_label.pack(anchor=tk.W, pady=(12, 0))
 
     def refresh_macro_combo(self):
         labels = [i18n.tr(macro.get("name", macro.get("id", "macro"))) for macro in self.app.macro_definitions]
@@ -1726,6 +1782,7 @@ class SessionView:
             self.penguin_start_btn.config(state=tk.NORMAL)
             self.chaos_start_btn.config(state=tk.NORMAL)
             self._update_arena_controls(False)
+            self._update_episode_controls(False)
             self.test_btn.config(state=tk.NORMAL)
             self.connect_btn.config(state=tk.DISABLED)
             self.disconnect_btn.config(state=tk.NORMAL)
@@ -1773,6 +1830,7 @@ class SessionView:
                     self.penguin_start_btn.config(state=tk.NORMAL)
                     self.chaos_start_btn.config(state=tk.NORMAL)
                     self._update_arena_controls(False)
+                    self._update_episode_controls(False)
                     self.test_btn.config(state=tk.NORMAL)
                     self.connect_btn.config(state=tk.DISABLED)
                     self.disconnect_btn.config(state=tk.NORMAL)
@@ -1805,7 +1863,8 @@ class SessionView:
 
     def _start_bot(self):
         with log_session(self.name):
-            if self.is_running or getattr(self, '_stove_resize_pending', False):
+            if (self.is_running or getattr(self, '_stove_resize_pending', False) or
+                    (getattr(self, 'bot_thread', None) and self.bot_thread.is_alive())):
                 return
             if not self.adb_controller:
                 messagebox.showerror(i18n.tr("오류"), i18n.tr("장치(ADB/STOVE)가 연결되지 않았습니다."))
@@ -1969,9 +2028,104 @@ class SessionView:
         self.arena_pause_btn.config(state=tk.NORMAL if active and not stopping and not paused else tk.DISABLED)
         self.arena_resume_btn.config(state=tk.NORMAL if paused and not stopping else tk.DISABLED)
 
+    def _start_episode_bot(self):
+        with log_session(self.name):
+            if (self.is_running or getattr(self, '_stove_resize_pending', False) or
+                    (getattr(self, 'bot_thread', None) and self.bot_thread.is_alive())):
+                return
+            if not self.adb_controller:
+                messagebox.showerror(i18n.tr("오류"), i18n.tr("장치(ADB/STOVE)가 연결되지 않았습니다."))
+                return
+            try:
+                poll_seconds = float(self.episode_poll_seconds_var.get())
+                if not 1 <= poll_seconds <= 30:
+                    raise ValueError()
+            except (ValueError, TypeError):
+                messagebox.showerror(i18n.tr("입력 오류"), i18n.tr("전투 확인 간격은 1~30초로 입력하세요."))
+                return
+            try:
+                max_runs = int(self.episode_max_runs_var.get())
+                if not 1 <= max_runs <= 1000:
+                    raise ValueError()
+            except (ValueError, TypeError):
+                messagebox.showerror(i18n.tr("입력 오류"), i18n.tr("진행 횟수는 1~1000 사이의 정수로 입력하세요."))
+                return
+            try:
+                self.bot = EpisodeBot(
+                    self.adb_controller, debug_mode=self.debug_mode_var.get(),
+                    runtime_dir=self.runtime_dir, poll_seconds=poll_seconds, max_runs=max_runs)
+            except Exception as exc:
+                messagebox.showerror(i18n.tr("에피소드 준비 실패"), str(exc))
+                return
+            self.was_stopped_by_user = False
+            self.is_running = True
+            self.current_mode = "episode"
+            self._episode_status_raw = "진행 중"
+            self._update_episode_stats({"completed_runs": 0})
+            self._set_running_ui(True)
+            self.root.after(500, self._update_running_state)
+            self.bot_thread = threading.Thread(target=self._run_episode_bot, daemon=True)
+            try:
+                self.bot_thread.start()
+            except Exception as exc:
+                self.is_running = False
+                self._episode_status_raw = "실행 실패"
+                self._update_episode_stats({"completed_runs": 0, "reason": str(exc)})
+                self._set_running_ui(False)
+                messagebox.showerror(i18n.tr("에피소드 실행 실패"), str(exc))
+
+    def _run_episode_bot(self):
+        with log_session(self.name):
+            try:
+                result = self.bot.run()
+            except Exception as exc:
+                logger.exception("에피소드 실행 오류")
+                result = {"status": "failed", "reason": str(exc),
+                          "completed_runs": self.bot.stats.get("completed_runs", 0)}
+            if result.get("status") == "failed":
+                self._save_failure_report(result)
+            if not self.app.is_closing:
+                self.root.after(0, lambda result=result: self._finish_episode_run(result))
+            else:
+                self.is_running = False
+
+    def _finish_episode_run(self, result):
+        self.is_running = False
+        self._episode_status_raw = {"completed": "완료", "stopped": "중지"}.get(result.get("status"), "실행 실패")
+        self._update_episode_stats(result)
+        self.log(self.episode_status_label.cget("text"))
+        self._set_running_ui(False)
+        if result.get("status") == "completed" and not self.was_stopped_by_user:
+            self._play_complete_sound()
+        else:
+            self._play_stopped_sound()
+
+    def _update_episode_stats(self, stats):
+        self._last_episode_stats = dict(stats)
+        text = i18n.tr("에피소드 {status} · 완료 {count}회",
+                       status=i18n.tr(self._episode_status_raw), count=stats.get("completed_runs", 0))
+        if stats.get("reason"):
+            text += ": " + i18n.tr(stats["reason"])
+        self.episode_status_label.config(text=text)
+
+    def _update_episode_controls(self, running=None):
+        if not hasattr(self, "episode_start_btn"):
+            return
+        running = self.is_running if running is None else running
+        active = running and self.current_mode == "episode" and self.bot is not None
+        stopping = active and self.was_stopped_by_user
+        paused = active and self.bot.is_paused
+        self.episode_poll_entry.config(state=tk.DISABLED if running else tk.NORMAL)
+        self.episode_max_runs_entry.config(state=tk.DISABLED if running else tk.NORMAL)
+        self.episode_start_btn.config(state=tk.NORMAL if self.adb_controller and not running else tk.DISABLED)
+        self.episode_stop_btn.config(state=tk.NORMAL if active and not stopping else tk.DISABLED)
+        self.episode_pause_btn.config(state=tk.NORMAL if active and not stopping and not paused else tk.DISABLED)
+        self.episode_resume_btn.config(state=tk.NORMAL if paused and not stopping else tk.DISABLED)
+
     def _start_penguin_bot(self):
         with log_session(self.name):
-            if self.is_running or getattr(self, '_stove_resize_pending', False):
+            if (self.is_running or getattr(self, '_stove_resize_pending', False) or
+                    (getattr(self, 'bot_thread', None) and self.bot_thread.is_alive())):
                 return
             if not self.adb_controller:
                 messagebox.showerror(i18n.tr("오류"), i18n.tr("장치(ADB/STOVE)가 연결되지 않았습니다."))
@@ -2178,12 +2332,17 @@ class SessionView:
 
     def _update_running_state(self):
         if self.is_running and self.bot:
-            stats = dict(self.bot.stats) if self.current_mode == "arena" else self.bot.get_stats()
+            stats = dict(self.bot.stats) if self.current_mode in {"arena", "episode"} else self.bot.get_stats()
             if self.current_mode == "arena":
                 if not self.was_stopped_by_user:
                     self._arena_status_raw = "일시정지" if self.bot.is_paused else "진행 중"
                 self._update_arena_stats(stats)
                 self._update_arena_controls()
+            elif self.current_mode == "episode":
+                if not self.was_stopped_by_user:
+                    self._episode_status_raw = "일시정지" if self.bot.is_paused else "진행 중"
+                self._update_episode_stats(stats)
+                self._update_episode_controls()
             elif self.current_mode == "penguin":
                 self._update_penguin_stats(stats)
             elif self.current_mode == "chaos":
@@ -2205,11 +2364,12 @@ class SessionView:
     def _pause_bot(self):
         with log_session(self.name):
             if self.bot:
-                if self.current_mode == "arena":
+                if self.current_mode in {"arena", "episode"}:
                     if not self.is_running or self.was_stopped_by_user:
                         return
                     self.bot.pause()
                     self._update_arena_controls()
+                    self._update_episode_controls()
                     return
                 self.bot.set_user_action("pause")
                 if self.current_mode == 'chaos':
@@ -2223,11 +2383,12 @@ class SessionView:
     def _resume_bot(self):
         with log_session(self.name):
             if self.bot:
-                if self.current_mode == "arena":
+                if self.current_mode in {"arena", "episode"}:
                     if not self.is_running or self.was_stopped_by_user:
                         return
                     self.bot.resume()
                     self._update_arena_controls()
+                    self._update_episode_controls()
                     return
                 if self.current_mode == 'chaos':
                     if not self.bot.paused:
@@ -2253,6 +2414,14 @@ class SessionView:
                 self._update_arena_stats(self._last_arena_stats)
                 self._update_arena_controls()
                 self.log("NPC 아레나 중지 요청")
+                return
+            if self.current_mode == "episode":
+                if self.bot:
+                    self.bot.stop()
+                self._episode_status_raw = "중지 처리 중…"
+                self._update_episode_stats(self._last_episode_stats)
+                self._update_episode_controls()
+                self.log("에피소드 중지 요청")
                 return
             if self.bot:
                 self.bot.set_user_action("stop")
@@ -2304,7 +2473,7 @@ class SessionView:
         with log_session(self.name):
             self.was_stopped_by_user = True
             if self.bot:
-                if self.current_mode == "arena":
+                if self.current_mode in {"arena", "episode"}:
                     self.bot.stop()
                 else:
                     self.bot.set_user_action("stop")
@@ -2342,6 +2511,7 @@ class SessionView:
             self.chaos_start_btn.config(state=tk.DISABLED)
             self.chaos_stop_btn.config(state=tk.DISABLED)
             self._update_arena_controls(False)
+            self._update_episode_controls(False)
             self.test_btn.config(state=tk.DISABLED)
             self.connect_btn.config(state=tk.NORMAL)
             self.disconnect_btn.config(state=tk.DISABLED)
@@ -2363,6 +2533,7 @@ class SessionView:
             self.chaos_start_btn.config(state=tk.DISABLED)
             self.chaos_stop_btn.config(state=tk.DISABLED)
             self._update_arena_controls(False)
+            self._update_episode_controls(False)
             self.test_btn.config(state=tk.DISABLED)
             self.connect_btn.config(state=tk.NORMAL)
             self.disconnect_btn.config(state=tk.DISABLED)
@@ -2385,6 +2556,7 @@ class SessionView:
         self.chaos_stop_btn.config(state=tk.NORMAL if running and self.current_mode == "chaos" else tk.DISABLED)
         self._update_chaos_pause_controls(running)
         self._update_arena_controls(running)
+        self._update_episode_controls(running)
         for combo in self.chaos_hero_combos.values():
             combo.config(state=tk.DISABLED if running else "readonly")
         for control in self.chaos_event_controls:

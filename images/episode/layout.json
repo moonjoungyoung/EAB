@@ -1,0 +1,227 @@
+{
+  "prepare": {
+    "file": "prepare.png",
+    "rect": [
+      1220,
+      646,
+      27,
+      30
+    ]
+  },
+  "stage_list": {
+    "file": "stage_list.png",
+    "rect": [
+      924,
+      645,
+      36,
+      35
+    ]
+  },
+  "support_roles": {
+    "file": "support_roles.png",
+    "rect": [
+      465,
+      142,
+      30,
+      29
+    ]
+  },
+  "support_border": {
+    "file": "support_border.png",
+    "rect": [
+      219,
+      190,
+      17,
+      23
+    ]
+  },
+  "mission_star": {
+    "file": "mission_star.png",
+    "rect": [
+      933,
+      231,
+      20,
+      29
+    ]
+  },
+  "party": {
+    "file": "party.png",
+    "rect": [
+      174,
+      639,
+      50,
+      44
+    ]
+  },
+  "remove": {
+    "file": "remove.png",
+    "rect": [
+      372,
+      415,
+      27,
+      25
+    ]
+  },
+  "swap": {
+    "file": "swap.png",
+    "rect": [
+      410,
+      406,
+      47,
+      47
+    ]
+  },
+  "plus": {
+    "file": "plus.png",
+    "rect": [
+      939,
+      263,
+      29,
+      32
+    ]
+  },
+  "sort": {
+    "file": "sort.png",
+    "rect": [
+      1017,
+      81,
+      18,
+      19
+    ]
+  },
+  "skip_arrow": {
+    "file": "skip_arrow.png",
+    "rect": [
+      1237,
+      25,
+      18,
+      26
+    ]
+  },
+  "story_log": {
+    "file": "story_log.png",
+    "rect": [
+      1047,
+      22,
+      36,
+      34
+    ]
+  },
+  "confirm_blue": {
+    "file": "confirm_blue.png",
+    "rect": [
+      650,
+      469,
+      47,
+      23
+    ]
+  },
+  "cancel_brown": {
+    "file": "cancel_brown.png",
+    "rect": [
+      435,
+      469,
+      47,
+      23
+    ]
+  },
+  "battle_swords": {
+    "file": "battle_swords.png",
+    "rect": [
+      137,
+      138,
+      27,
+      25
+    ]
+  },
+  "pause": {
+    "file": "pause.png",
+    "rect": [
+      1228,
+      16,
+      26,
+      34
+    ]
+  },
+  "fire": {
+    "file": "fire.png",
+    "rect": [
+      1052,
+      286,
+      22,
+      24
+    ]
+  },
+  "forest": {
+    "file": "forest.png",
+    "rect": [
+      1052,
+      286,
+      22,
+      24
+    ]
+  },
+  "dark": {
+    "file": "dark.png",
+    "rect": [
+      1091,
+      403,
+      22,
+      23
+    ]
+  },
+  "clear_left": {
+    "file": "clear_left.png",
+    "rect": [
+      549,
+      288,
+      28,
+      84
+    ]
+  },
+  "clear_right": {
+    "file": "clear_right.png",
+    "rect": [
+      1231,
+      662,
+      21,
+      28
+    ]
+  },
+  "result_icon": {
+    "file": "result_icon.png",
+    "rect": [
+      929,
+      50,
+      40,
+      44
+    ]
+  },
+  "result_edge": {
+    "file": "result_edge.png",
+    "rect": [
+      1217,
+      647,
+      20,
+      26
+    ]
+  },
+  "reward_left": {
+    "file": "reward_left.png",
+    "rect": [
+      317,
+      206,
+      23,
+      14
+    ]
+  },
+  "reward_right": {
+    "file": "reward_right.png",
+    "rect": [
+      625,
+      500,
+      28,
+      22
+    ]
+  }
+}

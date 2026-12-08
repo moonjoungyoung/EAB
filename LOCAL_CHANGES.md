@@ -1,7 +1,7 @@
 # Local EAB changes
 
 Base: upstream tag `v1.7.7` (`c453a79b7be276793bbf4c34f6f282299573342c`).
-Working branch: `feature/daily-arena`.
+Working branch: `feature/episode-progress` (based on `feature/daily-arena`).
 `origin` points to `moonjoungyoung/EAB`; `upstream` points to `pelierze/EAB`.
 
 ## Patch groups
@@ -9,6 +9,8 @@ Working branch: `feature/daily-arena`.
 1. Exploration recognition (`src/chaos/node_layout.json`): mask the animated purple defeat effects and the lower rim of battle-node markers. Preserve thresholds and other configuration.
 2. Recruitment memory (`src/chaos/recruitment_layout.json`): restrict element-filter matching to the filter row instead of the full screen.
 3. Daily NPC arena: `ArenaBot`, `ArenaObserver`, the Daily Tasks tab, runtime image assets and regression tests. No changes to the remote macro registry are needed.
+
+4. Episode progression: dedicated tab, bounded stage loop, visual roster selection, and local Korean OCR limited to the party mission panel.
 
 ## Updating the fork
 

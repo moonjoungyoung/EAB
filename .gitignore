@@ -50,6 +50,8 @@ screenshots/
 *.png
 !images/**/*.png
 !tests/fixtures/arena/*.png
+!tests/fixtures/episode-party/*.png
+!tests/fixtures/episode/*.png
 !old/equipment_reroll/images/**/*.png
 !old/event/images/**/*.png
 
