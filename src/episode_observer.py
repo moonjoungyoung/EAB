@@ -14,7 +14,7 @@ from .image_matcher import read_image
 class EpisodeObserver(ArenaObserver):
     ACTIONS = {
         'screensaver': (950, 580), 'lobby': (1190, 174),
-        'chapter_next': (251, 109), 'prepare': (1120, 662), 'supporter': (400, 234),
+        'leaf_refill': (747, 550), 'chapter_next': (251, 109), 'prepare': (1120, 662), 'supporter': (400, 234),
         'team_select': (1090, 662), 'team_unmet': (437, 499),
         'team_ready': (1140, 660), 'skip': (1204, 38),
         'skip_confirm': (745, 459), 'clear': (637, 570),
@@ -141,6 +141,9 @@ class EpisodeObserver(ArenaObserver):
         if frame is None or frame.shape != (720, 1280, 3):
             raise RuntimeError('에피소드 화면은 1280×720 캡처가 필요합니다.')
         has = lambda marker: self.has(frame, marker)
+        if has('refill_leaf') and has('refill_energy') and has('refill_gem'):
+            selected = has('refill_selected') and has('refill_buy')
+            return ('leaf_refill' if selected else 'refill_unavailable', None)
         if self.story_visible and has('confirm_blue') and has('cancel_brown'):
             return ('skip_confirm', None)
         if ((self._story_icon(frame, 'skip_arrow') and self._story_icon(frame, 'story_log')) or

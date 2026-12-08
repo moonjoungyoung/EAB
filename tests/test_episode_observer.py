@@ -52,5 +52,11 @@ class EpisodeObserverTests(unittest.TestCase):
     def test_shifted_mission_panel_preserves_matching_fire_hero(self):
         self.assertEqual(self.observer.observe(self.frame('shifted_mission')), ('team_ready', 'fire'))
 
+    def test_leaf_refill_requires_selected_border_and_buy_button(self):
+        frame = self.frame('refill')
+        self.assertEqual(self.observer.observe(frame), ('leaf_refill', None))
+        frame[300:325, 374:422] = 0
+        self.assertEqual(self.observer.observe(frame), ('refill_unavailable', None))
+
     def test_blank_frame_produces_no_action(self):
         self.assertIsNone(self.observer.observe(np.zeros((720, 1280, 3), np.uint8)))

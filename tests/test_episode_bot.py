@@ -23,7 +23,7 @@ class Observer:
 
 STATES = ['screensaver','lobby','prepare','supporter','team_select','team_unmet','roster','roster_apply','roster_place',
           'roster_filter','roster_filter_choose','roster_filter_trim','roster_filter_close',
-          'team_ready','skip','skip_confirm','clear','result','reward','star_reward','battle','chapter_next','chapter_end']
+          'team_ready','skip','skip_confirm','clear','result','reward','star_reward','battle','chapter_next','chapter_end','leaf_refill','refill_unavailable']
 
 
 class Controller:
@@ -145,6 +145,21 @@ class EpisodeBotTests(unittest.TestCase):
         bot, device = self.bot(self.stable('result'))
         self.assertEqual(bot.run()['reason_code'], 'result_unresponsive')
         self.assertEqual(len(device.taps), 3)
+
+    def test_refill_rechecks_team_and_submits_only_once(self):
+        bot, device = self.bot(self.stable('team_ready', 'leaf_refill', 'team_ready',
+                                           'battle', 'result', 'prepare'))
+        self.assertEqual(bot.run()['completed_runs'], 1)
+        self.assertEqual(device.taps.count((STATES.index('leaf_refill') + 1, 100)), 1)
+        self.assertEqual(device.taps.count((STATES.index('team_ready') + 1, 100)), 2)
+        bot, device = self.bot(self.stable('team_ready', 'leaf_refill', 'team_ready', 'leaf_refill'))
+        self.assertEqual(bot.run()['reason_code'], 'refill_unavailable')
+        self.assertEqual(device.taps.count((STATES.index('leaf_refill') + 1, 100)), 1)
+
+    def test_other_payment_selection_stops_without_purchase(self):
+        bot, device = self.bot(self.stable('refill_unavailable'))
+        self.assertEqual(bot.run()['reason_code'], 'refill_unavailable')
+        self.assertEqual(device.taps, [])
 
     def test_wrong_element_never_clicked(self):
         bot,device=self.bot(self.stable(('team_unmet','fire'),('roster',('ice',1050,220))))

@@ -27,6 +27,7 @@ class EpisodeBot(ArenaBot):
         'prepare_unresponsive': '전투 준비를 세 번 눌러도 같은 화면이 유지됩니다.',
         'dismiss_unresponsive': '완료 또는 보상 창을 세 번 눌렀지만 같은 화면이 유지됩니다.',
         'state_timeout': '에피소드의 다음 화면을 확인하지 못해 중지했습니다.',
+        'refill_unavailable': '잎사귀 구매 선택 또는 구매 완료를 확인하지 못해 중지했습니다.',
         'chapter_end': '챕터를 완료했고 다음 챕터 버튼이 보이지 않아 종료했습니다.',
         'chapter_unchanged': '오른쪽 화살표를 눌렀지만 다음 챕터의 전투 준비 화면을 확인하지 못했습니다.',
         'battle_timeout': '전투 완료를 제한 시간 안에 확인하지 못해 중지했습니다.',
@@ -54,7 +55,9 @@ class EpisodeBot(ArenaBot):
         'roster': {'roster_apply'},
         'roster_apply': {'roster_place'},
         'roster_place': {'team_unmet', 'team_ready'},
-        'team_ready': {'battle', 'skip', 'clear', 'result'},
+        'leaf_refill': {'team_ready'},
+        'refill_unavailable': set(),
+        'team_ready': {'leaf_refill', 'battle', 'skip', 'clear', 'result'},
         'skip': {'skip_confirm', 'battle', 'clear', 'result'},
         'skip_confirm': {'skip', 'battle', 'clear', 'result', 'prepare', 'supporter', 'team_select'},
         'clear': {'result', 'reward', 'prepare'},
@@ -144,6 +147,7 @@ class EpisodeBot(ArenaBot):
         edits = 0
         battle_pending = False
         result_seen = False
+        refill_submitted = False
         dismiss_attempts = 0
         dismiss_retry_at = 0
 
@@ -188,6 +192,7 @@ class EpisodeBot(ArenaBot):
                 if self.stats['completed_runs'] >= self.max_runs:
                     return self._result('completed', 'run_limit_reached')
                 result_seen = False
+                refill_submitted = False
                 dismiss_attempts = 0
                 battle_pending = False
                 battle_deadline = None
@@ -199,6 +204,8 @@ class EpisodeBot(ArenaBot):
                 self._sleep(1)
                 continue
 
+            if state == 'refill_unavailable':
+                return self._result('failed', state)
             if state == 'chapter_end':
                 return self._result('completed', 'chapter_end')
 
@@ -210,7 +217,7 @@ class EpisodeBot(ArenaBot):
                 self._sleep(self.poll_seconds)
                 continue
             # A submitted battle is never restarted, including after a pause.
-            if battle_pending and state not in {'skip', 'skip_confirm', 'clear', 'result', 'reward', 'star_reward'}:
+            if battle_pending and state not in {'leaf_refill', 'skip', 'skip_confirm', 'clear', 'result', 'reward', 'star_reward'}:
                 self._sleep(self.poll_seconds)
                 continue
             if last_action is not None:
@@ -231,6 +238,8 @@ class EpisodeBot(ArenaBot):
                     self._sleep(self.POLL_INTERVAL)
                     continue
 
+            if state == 'leaf_refill' and refill_submitted:
+                return self._result('failed', 'refill_unavailable')
             if state == 'team_unmet':
                 if not isinstance(detail, str) or not detail:
                     return self._result('failed', 'condition_unknown')
@@ -264,6 +273,10 @@ class EpisodeBot(ArenaBot):
                     selected_element = expected_element
                     expected_element = None
                     edits += 1
+                elif state == 'leaf_refill':
+                    refill_submitted = True
+                    battle_pending = False
+                    battle_deadline = None
                 elif state == 'team_ready':
                     battle_pending = True
                     battle_deadline = self._now() + self.battle_timeout

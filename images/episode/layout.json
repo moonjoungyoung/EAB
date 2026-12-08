@@ -268,5 +268,50 @@
       39
     ],
     "file": "story_auto.png"
+  },
+  "refill_leaf": {
+    "file": "refill_leaf.png",
+    "rect": [
+      399,
+      326,
+      65,
+      59
+    ]
+  },
+  "refill_energy": {
+    "file": "refill_energy.png",
+    "rect": [
+      535,
+      325,
+      50,
+      61
+    ]
+  },
+  "refill_gem": {
+    "file": "refill_gem.png",
+    "rect": [
+      700,
+      326,
+      38,
+      59
+    ]
+  },
+  "refill_selected": {
+    "file": "refill_selected.png",
+    "rect": [
+      376,
+      302,
+      42,
+      20
+    ]
+  },
+  "refill_buy": {
+    "file": "refill_buy.png",
+    "rect": [
+      649,
+      553,
+      52,
+      29
+    ]
   }
 }
