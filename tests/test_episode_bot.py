@@ -128,6 +128,19 @@ class EpisodeBotTests(unittest.TestCase):
         self.assertEqual(bot.run()['completed_runs'], 1)
         self.assertEqual(device.taps.count((STATES.index('result') + 1, 100)), 2)
 
+    def test_each_lingering_completion_screen_has_its_own_retry_budget(self):
+        sequence = [state for state in ('clear', 'result', 'reward', 'star_reward')
+                    for _ in range(23)]
+        bot, device = self.bot(sequence + self.stable('prepare'))
+        self.assertEqual(bot.run()['completed_runs'], 1)
+        for state in ('clear', 'result', 'reward', 'star_reward'):
+            self.assertEqual(device.taps.count((STATES.index(state) + 1, 100)), 2)
+
+    def test_reward_retries_are_bounded(self):
+        bot, device = self.bot(self.stable('reward'))
+        self.assertEqual(bot.run()['reason_code'], 'dismiss_unresponsive')
+        self.assertEqual(len(device.taps), 3)
+
     def test_result_retries_are_bounded(self):
         bot, device = self.bot(self.stable('result'))
         self.assertEqual(bot.run()['reason_code'], 'result_unresponsive')
@@ -252,7 +265,7 @@ class EpisodeBotTests(unittest.TestCase):
         result=bot.run()
         self.assertEqual(result['status'],'failed')
         self.assertEqual(result['completed_runs'],0)
-        self.assertEqual(len(device.taps),1)
+        self.assertEqual(len(device.taps),3)
 
     def test_second_episode_restarts_from_prepare(self):
         sequence=self.stable('team_ready','battle','clear','result')
