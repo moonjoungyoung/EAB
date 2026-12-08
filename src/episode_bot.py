@@ -17,11 +17,14 @@ class EpisodeBot(ArenaBot):
     """Reuse the cancellable capture/control lifecycle, not arena flow rules."""
 
     DISMISS_STATES = {'clear', 'result', 'reward', 'star_reward'}
+    RETRYABLE_STATES = DISMISS_STATES | {'prepare'}
+    RECOVERY_INTERVAL = 2
     MAX_RUNS = 100
     REASONS = {
         **ArenaBot.REASONS,
         'run_limit_reached': '설정한 에피소드 진행 횟수를 완료했습니다.',
         'result_unresponsive': '결과 화면의 확인 버튼을 세 번 눌러도 화면이 전환되지 않았습니다.',
+        'prepare_unresponsive': '전투 준비를 세 번 눌러도 같은 화면이 유지됩니다.',
         'dismiss_unresponsive': '완료 또는 보상 창을 세 번 눌렀지만 같은 화면이 유지됩니다.',
         'state_timeout': '에피소드의 다음 화면을 확인하지 못해 중지했습니다.',
         'chapter_end': '챕터를 완료했고 다음 챕터 버튼이 보이지 않아 종료했습니다.',
@@ -89,7 +92,7 @@ class EpisodeBot(ArenaBot):
 
     def _guarded_tap(self, observation, position=None):
         state, detail = observation
-        if state is None or state == 'battle':
+        if state == 'battle' or (state is None and position != (640, 360)):
             return False
         generation = self._generation
         current = self._observe(self._capture())
@@ -106,7 +109,7 @@ class EpisodeBot(ArenaBot):
             return False
         if self.adb.tap(x, y, delay=0) is False:
             raise RuntimeError('input_failed')
-        logger.info('에피소드 입력: %s (%s, %s)', state, x, y)
+        logger.info('에피소드 입력: %s (%s, %s)', state or '미인식 화면 중앙', x, y)
         return True
 
     def run(self):
@@ -144,6 +147,7 @@ class EpisodeBot(ArenaBot):
         dismiss_attempts = 0
         dismiss_retry_at = 0
 
+        next_center_tap = self._now() + self.RECOVERY_INTERVAL
         while True:
             observation = self._observe(self._capture())
             state, detail = observation
@@ -163,7 +167,14 @@ class EpisodeBot(ArenaBot):
                 if state is None and party_error in {'condition_unknown','roster_candidate_missing'}:
                     reason=party_error
                 return self._result('failed', reason)
-            if state is None or stable_count < 2:
+            if state is None:
+                if stable_count >= 2 and self._now() >= next_center_tap:
+                    self._guarded_tap(observation, (640, 360))
+                    next_center_tap = self._now() + self.RECOVERY_INTERVAL
+                self._sleep(self.POLL_INTERVAL)
+                continue
+            next_center_tap = self._now() + self.RECOVERY_INTERVAL
+            if stable_count < 2:
                 self._sleep(self.poll_seconds if battle_pending else self.POLL_INTERVAL)
                 continue
             if state not in self.NEXT_STATES and state != 'battle':
@@ -204,12 +215,14 @@ class EpisodeBot(ArenaBot):
                 continue
             if last_action is not None:
                 action_state, action_detail = last_action
-                if state == action_state and state in self.DISMISS_STATES:
+                if state == action_state and state in self.RETRYABLE_STATES:
                     if self._now() < dismiss_retry_at:
                         self._sleep(self.POLL_INTERVAL)
                         continue
                     if dismiss_attempts >= 3:
                         reason = 'result_unresponsive' if state == 'result' else 'dismiss_unresponsive'
+                        if state == 'prepare':
+                            reason = 'prepare_unresponsive'
                         return self._result('failed', reason)
                 elif state == action_state and not (state=='roster_filter_trim' and detail!=action_detail):
                     self._sleep(self.POLL_INTERVAL)
@@ -242,7 +255,7 @@ class EpisodeBot(ArenaBot):
                 if last_action != observation:
                     dismiss_attempts = 0
                 last_action = observation
-                if state in self.DISMISS_STATES:
+                if state in self.RETRYABLE_STATES:
                     dismiss_attempts += 1
                     dismiss_retry_at = self._now() + 3
                 deadline = self._now() + self.STATE_TIMEOUT

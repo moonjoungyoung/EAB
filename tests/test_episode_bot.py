@@ -207,10 +207,22 @@ class EpisodeBotTests(unittest.TestCase):
         self.assertEqual(bot.run()['reason_code'],'roster_element_mismatch')
         self.assertNotIn((437,431),device.taps)
 
-    def test_unknown_screen_never_clicked(self):
-        bot,device=self.bot([None])
-        self.assertEqual(bot.run()['reason_code'],'state_timeout')
-        self.assertEqual(device.taps,[])
+    def test_unknown_screen_repeats_center_then_resumes(self):
+        bot, device = self.bot([None] * 29 + self.stable('result', 'prepare'))
+        self.assertEqual(bot.run()['completed_runs'], 1)
+        self.assertGreaterEqual(device.taps.count((640, 360)), 2)
+        self.assertEqual(device.taps[-1], (STATES.index('result') + 1, 100))
+
+    def test_center_is_cancelled_when_new_frame_is_recognized(self):
+        bot, device = self.bot(['battle'])
+        self.assertFalse(bot._guarded_tap((None, None), (640, 360)))
+        self.assertFalse(device.taps)
+
+    def test_prepare_retries_then_enters_supporter_screen(self):
+        bot, device = self.bot(['prepare'] * 23 + self.stable('team_select', 'team_ready',
+                                                              'battle', 'result', 'prepare'))
+        self.assertEqual(bot.run()['completed_runs'], 1)
+        self.assertEqual(device.taps.count((STATES.index('prepare') + 1, 100)), 2)
 
     def test_start_is_not_retried_if_battle_loading_stalls(self):
         bot,device=self.bot(['team_ready'],battle_timeout=10)
