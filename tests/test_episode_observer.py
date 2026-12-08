@@ -16,7 +16,7 @@ class EpisodeObserverTests(unittest.TestCase):
 
     def test_recorded_stage_and_battle_screens(self):
         for name in ('prepare', 'supporter', 'team_select', 'battle', 'skip',
-                     'skip_confirm', 'clear', 'result', 'reward', 'prepare'):
+                     'skip_confirm', 'clear', 'result', 'reward', 'star_reward', 'prepare'):
             with self.subTest(name=name):
                 self.assertEqual(self.observer.observe(self.frame(name)), (name, None))
 

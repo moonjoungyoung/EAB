@@ -241,5 +241,23 @@
       23,
       23
     ]
+  },
+  "star_divider": {
+    "file": "star_divider.png",
+    "rect": [
+      317,
+      195,
+      23,
+      15
+    ]
+  },
+  "star_dismiss": {
+    "file": "star_dismiss.png",
+    "rect": [
+      625,
+      546,
+      29,
+      23
+    ]
   }
 }

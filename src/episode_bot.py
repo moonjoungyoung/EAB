@@ -20,6 +20,7 @@ class EpisodeBot(ArenaBot):
     REASONS = {
         **ArenaBot.REASONS,
         'run_limit_reached': '설정한 에피소드 진행 횟수를 완료했습니다.',
+        'result_unresponsive': '결과 화면의 확인 버튼을 세 번 눌러도 화면이 전환되지 않았습니다.',
         'state_timeout': '에피소드의 다음 화면을 확인하지 못해 중지했습니다.',
         'chapter_end': '챕터를 완료했고 다음 챕터 버튼이 보이지 않아 종료했습니다.',
         'chapter_unchanged': '오른쪽 화살표를 눌렀지만 다음 챕터의 전투 준비 화면을 확인하지 못했습니다.',
@@ -52,8 +53,9 @@ class EpisodeBot(ArenaBot):
         'skip': {'skip_confirm', 'battle', 'clear', 'result'},
         'skip_confirm': {'skip', 'battle', 'clear', 'result', 'prepare', 'supporter', 'team_select'},
         'clear': {'result', 'reward', 'prepare'},
-        'result': {'reward', 'prepare'},
-        'reward': {'prepare'},
+        'result': {'reward', 'star_reward', 'prepare'},
+        'reward': {'prepare', 'star_reward'},
+        'star_reward': {'prepare', 'reward'},
     }
 
     def __init__(self, adb_controller, debug_mode=False, runtime_dir=None, observer=None,
@@ -137,6 +139,8 @@ class EpisodeBot(ArenaBot):
         edits = 0
         battle_pending = False
         result_seen = False
+        result_attempts = 0
+        result_retry_at = 0
 
         while True:
             observation = self._observe(self._capture())
@@ -171,6 +175,7 @@ class EpisodeBot(ArenaBot):
                 if self.stats['completed_runs'] >= self.max_runs:
                     return self._result('completed', 'run_limit_reached')
                 result_seen = False
+                result_attempts = 0
                 battle_pending = False
                 battle_deadline = None
                 expected_element = selected_element = None
@@ -192,15 +197,21 @@ class EpisodeBot(ArenaBot):
                 self._sleep(self.poll_seconds)
                 continue
             # A submitted battle is never restarted, including after a pause.
-            if battle_pending and state not in {'skip', 'skip_confirm', 'clear', 'result', 'reward'}:
+            if battle_pending and state not in {'skip', 'skip_confirm', 'clear', 'result', 'reward', 'star_reward'}:
                 self._sleep(self.poll_seconds)
                 continue
             if last_action is not None:
                 action_state, action_detail = last_action
-                if state == action_state and not (state=='roster_filter_trim' and detail!=action_detail):
+                if state == action_state == 'result':
+                    if self._now() < result_retry_at:
+                        self._sleep(self.POLL_INTERVAL)
+                        continue
+                    if result_attempts >= 3:
+                        return self._result('failed', 'result_unresponsive')
+                elif state == action_state and not (state=='roster_filter_trim' and detail!=action_detail):
                     self._sleep(self.POLL_INTERVAL)
                     continue
-                if state not in self.NEXT_STATES[action_state]:
+                elif state not in self.NEXT_STATES[action_state]:
                     self._sleep(self.POLL_INTERVAL)
                     continue
 
@@ -226,6 +237,9 @@ class EpisodeBot(ArenaBot):
 
             if self._guarded_tap(observation):
                 last_action = observation
+                if state == 'result':
+                    result_attempts += 1
+                    result_retry_at = self._now() + 3
                 deadline = self._now() + self.STATE_TIMEOUT
                 stable_count = 0
                 if state == 'roster_place':
@@ -235,7 +249,7 @@ class EpisodeBot(ArenaBot):
                 elif state == 'team_ready':
                     battle_pending = True
                     battle_deadline = self._now() + self.battle_timeout
-                elif state in {'clear', 'result', 'reward'}:
+                elif state in {'clear', 'result', 'reward', 'star_reward'}:
                     result_seen = True
                     battle_pending = False
                     battle_deadline = None

@@ -18,7 +18,7 @@ class EpisodeObserver(ArenaObserver):
         'team_select': (1090, 662), 'team_unmet': (437, 499),
         'team_ready': (1140, 660), 'skip': (1204, 38),
         'skip_confirm': (745, 459), 'clear': (637, 570),
-        'result': (1130, 667), 'reward': (639, 511),
+        'star_reward': (640, 558), 'result': (1130, 667), 'reward': (639, 511),
     }
 
     def __init__(self, resource_root=None):
@@ -133,6 +133,8 @@ class EpisodeObserver(ArenaObserver):
         if has('clear_left') and has('clear_right'):
             self.story_visible = False
             return ('clear', None)
+        if has('star_divider') and has('star_dismiss'):
+            return ('star_reward', None)
         if has('reward_left') and has('reward_right'):
             return ('reward', None)
         if has('result_icon') and has('result_edge'):

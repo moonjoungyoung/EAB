@@ -23,7 +23,7 @@ class Observer:
 
 STATES = ['screensaver','lobby','prepare','supporter','team_select','team_unmet','roster','roster_apply','roster_place',
           'roster_filter','roster_filter_choose','roster_filter_trim','roster_filter_close',
-          'team_ready','skip','skip_confirm','clear','result','reward','battle','chapter_next','chapter_end']
+          'team_ready','skip','skip_confirm','clear','result','reward','star_reward','battle','chapter_next','chapter_end']
 
 
 class Controller:
@@ -122,6 +122,16 @@ class EpisodeBotTests(unittest.TestCase):
         bot, device = self.bot(self.stable('chapter_next'))
         self.assertEqual(bot.run()['reason_code'], 'chapter_unchanged')
         self.assertEqual(len(device.taps), 1)
+
+    def test_result_retries_then_dismisses_both_reward_windows(self):
+        bot, device = self.bot(['result'] * 23 + self.stable('reward', 'star_reward', 'prepare'))
+        self.assertEqual(bot.run()['completed_runs'], 1)
+        self.assertEqual(device.taps.count((STATES.index('result') + 1, 100)), 2)
+
+    def test_result_retries_are_bounded(self):
+        bot, device = self.bot(self.stable('result'))
+        self.assertEqual(bot.run()['reason_code'], 'result_unresponsive')
+        self.assertEqual(len(device.taps), 3)
 
     def test_wrong_element_never_clicked(self):
         bot,device=self.bot(self.stable(('team_unmet','fire'),('roster',('ice',1050,220))))
