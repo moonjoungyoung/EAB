@@ -14,7 +14,7 @@ from .image_matcher import read_image
 class EpisodeObserver(ArenaObserver):
     ACTIONS = {
         'screensaver': (950, 580), 'lobby': (1190, 174),
-        'prepare': (1120, 662), 'supporter': (400, 234),
+        'chapter_next': (251, 109), 'prepare': (1120, 662), 'supporter': (400, 234),
         'team_select': (1090, 662), 'team_unmet': (437, 499),
         'team_ready': (1140, 660), 'skip': (1204, 38),
         'skip_confirm': (745, 459), 'clear': (637, 570),
@@ -86,6 +86,41 @@ class EpisodeObserver(ArenaObserver):
         ready = element == 'any' or self._slot_matches(frame, element)
         return ('team_ready' if ready else 'team_unmet', element)
 
+    @staticmethod
+    def _ring_coverage(mask, cx, cy, radii):
+        angles = np.deg2rad(np.arange(0, 360, 5))
+        hits = [mask[np.rint(cy + radius * np.sin(angles)).astype(int),
+                     np.rint(cx + radius * np.cos(angles)).astype(int)]
+                for radius in radii]
+        return np.any(hits, axis=0).mean()
+
+    def _chapter_arrow(self, frame):
+        # The semi-transparent chevron changes color with the chapter artwork.
+        # Match its silhouette against the local header background.
+        def silhouette(image):
+            gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+            return cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+                                         cv2.THRESH_BINARY, 11, -13)
+        roi = silhouette(frame[89:129, 230:275])
+        arrow = silhouette(self.templates['chapter_arrow'])
+        return cv2.matchTemplate(roi, arrow, cv2.TM_CCOEFF_NORMED).max() > .76
+
+    def _chapter_complete(self, frame):
+        # A completed stage has a green tick on the selected node. During
+        # normal progression the newly selected stage has no tick.
+        if not self.has(frame, 'stage_checked', threshold=.79):
+            return False
+        gauge = cv2.cvtColor(frame[622:699, 15:94], cv2.COLOR_BGR2HSV)
+        green = cv2.inRange(gauge, (31, 105, 65), (94, 255, 255))
+        if self._ring_coverage(green, 38, 38, range(29, 35)) >= .98:
+            return True
+        # A chapter can finish with missing mission stars. In that case
+        # require the selected node to be cleared and the row below it empty.
+        crop = frame[292:373, 13:94]
+        edges = cv2.Canny(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY), 45, 95)
+        edges = cv2.dilate(edges, np.ones((3, 3), np.uint8))
+        return self._ring_coverage(edges, 40, 40, range(25, 30)) < .60
+
     def observe(self, frame):
         if frame is None or frame.shape != (720, 1280, 3):
             raise RuntimeError('에피소드 화면은 1280×720 캡처가 필요합니다.')
@@ -106,6 +141,8 @@ class EpisodeObserver(ArenaObserver):
             self.element = None
             self.party.reset_stage()
             self.story_visible = False
+            if self._chapter_complete(frame):
+                return ('chapter_next' if self._chapter_arrow(frame) else 'chapter_end', None)
             return ('prepare', None)
         if has('support_roles'):
             return ('team_select' if has('support_border') else 'supporter', None)

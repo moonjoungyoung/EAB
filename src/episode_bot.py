@@ -21,6 +21,8 @@ class EpisodeBot(ArenaBot):
         **ArenaBot.REASONS,
         'run_limit_reached': '설정한 에피소드 진행 횟수를 완료했습니다.',
         'state_timeout': '에피소드의 다음 화면을 확인하지 못해 중지했습니다.',
+        'chapter_end': '챕터를 완료했고 다음 챕터 버튼이 보이지 않아 종료했습니다.',
+        'chapter_unchanged': '오른쪽 화살표를 눌렀지만 다음 챕터의 전투 준비 화면을 확인하지 못했습니다.',
         'battle_timeout': '전투 완료를 제한 시간 안에 확인하지 못해 중지했습니다.',
         'condition_unknown': '편성 조건 3줄을 정확히 읽지 못했거나 지원하지 않는 조건입니다. 조건 표시를 확인해 주세요.',
         'roster_candidate_missing': '속성 필터를 적용했지만 화면에 조건과 일치하는 영웅 후보가 보이지 않습니다. 목록을 확인해 주세요.',
@@ -32,7 +34,9 @@ class EpisodeBot(ArenaBot):
     }
     NEXT_STATES = {
         'screensaver': {'lobby'},
-        'lobby': {'prepare'},
+        'lobby': {'prepare', 'chapter_next', 'chapter_end'},
+        'chapter_next': {'prepare'},
+        'chapter_end': set(),
         'prepare': {'supporter', 'team_select', 'team_unmet', 'team_ready'},
         'supporter': {'team_select', 'team_unmet', 'team_ready'},
         'team_select': {'team_unmet', 'team_ready'},
@@ -147,6 +151,8 @@ class EpisodeBot(ArenaBot):
             if battle_deadline is None and self._now() >= deadline:
                 reason = ('party_edit_failed' if last_action is not None and
                           last_action[0] == 'roster_place' else 'state_timeout')
+                if last_action and last_action[0] == 'chapter_next':
+                    reason = 'chapter_unchanged'
                 party_error=getattr(getattr(self.observer,'party',None),'last_error',None)
                 if state is None and party_error in {'condition_unknown','roster_candidate_missing'}:
                     reason=party_error
@@ -159,7 +165,7 @@ class EpisodeBot(ArenaBot):
             self._phase = state
             self.stats['phase'] = state
 
-            if state == 'prepare' and result_seen:
+            if state in {'prepare', 'chapter_next', 'chapter_end'} and result_seen:
                 self.stats['completed_runs'] += 1
                 logger.info('에피소드 완료: %s회', self.stats['completed_runs'])
                 if self.stats['completed_runs'] >= self.max_runs:
@@ -174,6 +180,9 @@ class EpisodeBot(ArenaBot):
                 deadline = self._now() + self.STATE_TIMEOUT
                 self._sleep(1)
                 continue
+
+            if state == 'chapter_end':
+                return self._result('completed', 'chapter_end')
 
             if state == 'battle':
                 if battle_deadline is None:

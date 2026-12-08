@@ -223,5 +223,23 @@
       28,
       22
     ]
+  },
+  "chapter_arrow": {
+    "file": "chapter_arrow.png",
+    "rect": [
+      244,
+      98,
+      16,
+      21
+    ]
+  },
+  "stage_checked": {
+    "file": "stage_checked.png",
+    "rect": [
+      68,
+      242,
+      23,
+      23
+    ]
   }
 }

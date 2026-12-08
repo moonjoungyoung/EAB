@@ -23,7 +23,7 @@ class Observer:
 
 STATES = ['screensaver','lobby','prepare','supporter','team_select','team_unmet','roster','roster_apply','roster_place',
           'roster_filter','roster_filter_choose','roster_filter_trim','roster_filter_close',
-          'team_ready','skip','skip_confirm','clear','result','reward','battle']
+          'team_ready','skip','skip_confirm','clear','result','reward','battle','chapter_next','chapter_end']
 
 
 class Controller:
@@ -101,6 +101,27 @@ class EpisodeBotTests(unittest.TestCase):
         self.assertEqual(bot.run()['status'],'completed')
         self.assertEqual(device.taps.count((STATES.index('skip')+1,100)),1)
         self.assertEqual(device.taps.count((STATES.index('skip_confirm')+1,100)),1)
+
+    def test_chapter_transition_counts_stage_and_continues(self):
+        sequence = self.stable('team_ready', 'battle', 'clear', 'result', 'reward')
+        sequence += ['chapter_next'] * 10
+        sequence += self.stable('prepare', 'team_select', 'team_ready', 'battle', 'result', 'prepare')
+        bot, device = self.bot(sequence, max_runs=2)
+        self.assertEqual(bot.run()['completed_runs'], 2)
+        self.assertEqual(device.taps.count((STATES.index('chapter_next') + 1, 100)), 1)
+
+    def test_completed_chapter_respects_run_limit_and_missing_arrow(self):
+        bot, device = self.bot(self.stable('battle', 'result', 'chapter_next'))
+        self.assertEqual(bot.run()['reason_code'], 'run_limit_reached')
+        self.assertNotIn((STATES.index('chapter_next') + 1, 100), device.taps)
+        bot, device = self.bot(self.stable('chapter_end'))
+        self.assertEqual(bot.run()['reason_code'], 'chapter_end')
+        self.assertFalse(device.taps)
+
+    def test_unresponsive_chapter_arrow_is_only_clicked_once(self):
+        bot, device = self.bot(self.stable('chapter_next'))
+        self.assertEqual(bot.run()['reason_code'], 'chapter_unchanged')
+        self.assertEqual(len(device.taps), 1)
 
     def test_wrong_element_never_clicked(self):
         bot,device=self.bot(self.stable(('team_unmet','fire'),('roster',('ice',1050,220))))

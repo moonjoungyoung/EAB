@@ -31,5 +31,18 @@ class EpisodeObserverTests(unittest.TestCase):
         self.assertEqual(self.observer.observe(self.frame('team_1243')), ('team_ready', 'fire'))
         self.assertEqual(self.observer.observe(self.frame('team_1214')), ('team_unmet', 'fire'))
 
+    def test_completed_chapter_and_partial_chapter(self):
+        for number, state in [(1300, 'prepare'), (1301, 'chapter_next'),
+                              (1304, 'chapter_next'), (1305, 'prepare')]:
+            self.assertEqual(self.observer.observe(self.frame(f'chapter_{number}')), (state, None))
+        # A player may clear the last stage without earning every mission star.
+        partial_gauge = self.frame('chapter_1300')[622:699, 15:94]
+        for number, state in [(1301, 'prepare'), (1304, 'chapter_next')]:
+            frame = self.frame(f'chapter_{number}')
+            frame[622:699, 15:94] = partial_gauge
+            self.assertEqual(self.observer.observe(frame), (state, None))
+        frame[89:129, 230:275] = 0
+        self.assertEqual(self.observer.observe(frame), ('chapter_end', None))
+
     def test_blank_frame_produces_no_action(self):
         self.assertIsNone(self.observer.observe(np.zeros((720, 1280, 3), np.uint8)))

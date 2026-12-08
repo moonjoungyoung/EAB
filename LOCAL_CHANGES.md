@@ -10,7 +10,7 @@ Working branch: `feature/episode-progress` (based on `feature/daily-arena`).
 2. Recruitment memory (`src/chaos/recruitment_layout.json`): restrict element-filter matching to the filter row instead of the full screen.
 3. Daily NPC arena: `ArenaBot`, `ArenaObserver`, the Daily Tasks tab, runtime image assets and regression tests. No changes to the remote macro registry are needed.
 
-4. Episode progression: dedicated tab, bounded stage loop, visual roster selection, and local Korean OCR limited to the party mission panel.
+4. Episode progression: dedicated tab, bounded stage loop, automatic chapter navigation after the final cleared stage, visual roster selection, and local Korean OCR limited to the party mission panel.
 
 ## Updating the fork
 
