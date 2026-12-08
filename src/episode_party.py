@@ -64,12 +64,13 @@ class EpisodeParty:
             return None
         return re.sub(r'[\s.,·]','',text)
 
-    def condition(self, frame):
+    def condition(self, frame, offset=(0, 0)):
         self.last_error=None
         if frame is None or frame.shape!=(720,1280,3):
             self.last_error='condition_unknown'
             return None
-        samples=[frame[y:y+29,963:1258] for y in (175,203,231)]
+        dx, dy = offset
+        samples=[frame[y+dy:y+dy+29,963+dx:1258+dx] for y in (175,203,231)]
         # Exact crop caching avoids repeatedly running the model on static UI.
         key=tuple(sample.tobytes() for sample in samples)
         if self._condition_cache is not None and self._condition_cache[0]==key:

@@ -44,5 +44,12 @@ class EpisodeObserverTests(unittest.TestCase):
         frame[89:129, 230:275] = 0
         self.assertEqual(self.observer.observe(frame), ('chapter_end', None))
 
+    def test_volcano_story_and_dimmed_controls(self):
+        self.assertEqual(self.observer.observe(self.frame('story_volcano')), ('skip', None))
+        self.assertIsNone(self.observer.observe(self.frame('story_volcano_modal')))
+
+    def test_shifted_mission_panel_preserves_matching_fire_hero(self):
+        self.assertEqual(self.observer.observe(self.frame('shifted_mission')), ('team_ready', 'fire'))
+
     def test_blank_frame_produces_no_action(self):
         self.assertIsNone(self.observer.observe(np.zeros((720, 1280, 3), np.uint8)))

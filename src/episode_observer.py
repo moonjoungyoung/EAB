@@ -79,7 +79,13 @@ class EpisodeObserver(ArenaObserver):
             return None
         if not self.has(frame, 'mission_star'):
             return None
-        element = self.party.condition(frame)
+        # The mission panel moves with the game layout. Align all three
+        # text crops to the diamond already verified on this frame.
+        x, y, w, h = self.layout['mission_star']['rect']
+        roi = frame[y-9:y+h+9, x-9:x+w+9]
+        scores = cv2.matchTemplate(roi, self.templates['mission_star'], cv2.TM_CCOEFF_NORMED)
+        _, _, _, (dx, dy) = cv2.minMaxLoc(scores)
+        element = self.party.condition(frame, offset=(dx-9, dy-9))
         if element is None:
             return None
         self.element = element
@@ -121,13 +127,23 @@ class EpisodeObserver(ArenaObserver):
         edges = cv2.dilate(edges, np.ones((3, 3), np.uint8))
         return self._ring_coverage(edges, 40, 40, range(25, 30)) < .60
 
+    def _story_icon(self, frame, name):
+        x, y, w, h = self.layout[name]['rect']
+        roi = cv2.cvtColor(frame[y-9:y+h+9, x-9:x+w+9], cv2.COLOR_BGR2GRAY)
+        template = cv2.cvtColor(self.templates[name], cv2.COLOR_BGR2GRAY)
+        scores = cv2.matchTemplate(roi, template, cv2.TM_CCOEFF_NORMED)
+        _, score, _, (dx, dy) = cv2.minMaxLoc(scores)
+        # Silhouette is stable across backgrounds. Dimmed icons beneath a
+        # confirmation dialog retain the silhouette but lose their brightness.
+        return score >= .90 and np.percentile(roi[dy:dy+h, dx:dx+w], 90) >= 95
+
     def observe(self, frame):
         if frame is None or frame.shape != (720, 1280, 3):
             raise RuntimeError('에피소드 화면은 1280×720 캡처가 필요합니다.')
         has = lambda marker: self.has(frame, marker)
         if self.story_visible and has('confirm_blue') and has('cancel_brown'):
             return ('skip_confirm', None)
-        if has('skip_arrow') and has('story_log'):
+        if self._story_icon(frame, 'skip_arrow') and self._story_icon(frame, 'story_log'):
             self.story_visible = True
             return ('skip', None)
         if has('clear_left') and has('clear_right'):
