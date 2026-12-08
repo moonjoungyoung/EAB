@@ -127,7 +127,7 @@ class EpisodeObserver(ArenaObserver):
         edges = cv2.dilate(edges, np.ones((3, 3), np.uint8))
         return self._ring_coverage(edges, 40, 40, range(25, 30)) < .60
 
-    def _story_icon(self, frame, name):
+    def _story_icon(self, frame, name, threshold=.90):
         x, y, w, h = self.layout[name]['rect']
         roi = cv2.cvtColor(frame[y-9:y+h+9, x-9:x+w+9], cv2.COLOR_BGR2GRAY)
         template = cv2.cvtColor(self.templates[name], cv2.COLOR_BGR2GRAY)
@@ -135,7 +135,7 @@ class EpisodeObserver(ArenaObserver):
         _, score, _, (dx, dy) = cv2.minMaxLoc(scores)
         # Silhouette is stable across backgrounds. Dimmed icons beneath a
         # confirmation dialog retain the silhouette but lose their brightness.
-        return score >= .90 and np.percentile(roi[dy:dy+h, dx:dx+w], 90) >= 95
+        return score >= threshold and np.percentile(roi[dy:dy+h, dx:dx+w], 90) >= 95
 
     def observe(self, frame):
         if frame is None or frame.shape != (720, 1280, 3):
@@ -143,7 +143,9 @@ class EpisodeObserver(ArenaObserver):
         has = lambda marker: self.has(frame, marker)
         if self.story_visible and has('confirm_blue') and has('cancel_brown'):
             return ('skip_confirm', None)
-        if self._story_icon(frame, 'skip_arrow') and self._story_icon(frame, 'story_log'):
+        if ((self._story_icon(frame, 'skip_arrow') and self._story_icon(frame, 'story_log')) or
+                (self._story_icon(frame, 'skip_arrow', .78) and self._story_icon(frame, 'story_log', .78)
+                 and self._story_icon(frame, 'story_auto', .78))):
             self.story_visible = True
             return ('skip', None)
         if has('clear_left') and has('clear_right'):

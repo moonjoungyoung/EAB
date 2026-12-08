@@ -259,5 +259,14 @@
       29,
       23
     ]
+  },
+  "story_auto": {
+    "rect": [
+      979,
+      20,
+      41,
+      39
+    ],
+    "file": "story_auto.png"
   }
 }
